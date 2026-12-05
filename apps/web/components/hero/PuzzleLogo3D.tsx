@@ -153,9 +153,11 @@ function Logo({ anchor, theme, onSlow }: Props) {
 
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), target: new THREE.Vector3() }), []);
 
-  useFrame((state, rawDelta) => {
+  useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 1 / 30);
-    const now = state.clock.elapsedTime;
+    // The page clock, not state.clock: R3F resets its clock to 0 whenever the frameloop changes (the canvas pauses
+    // off-screen), which made every old flash look brand new, so the K came back glowing orange and pink.
+    const now = performance.now() / 1000;
     const startedAt = (start.current ??= now);
     const t = now - startedAt;
     const box = anchor.current?.getBoundingClientRect();
