@@ -25,3 +25,13 @@ export function move<T>(list: readonly T[], index: number, by: 1 | -1): T[] {
   [next[index], next[to]] = [next[to], next[index]];
   return next;
 }
+
+/** A post's own address, the link people share: /en/work/moonlight-tea. */
+export function postPath(locale: string, slug: string): string {
+  return `/${locale}/work/${slug}`;
+}
+
+/** The post a page address points at, or null (home page, other pages). */
+export function slugFromPath(pathname: string): string | null {
+  return /^\/[a-z]{2}\/work\/([a-z0-9-]+)\/?$/.exec(pathname)?.[1] ?? null;
+}

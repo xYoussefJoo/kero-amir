@@ -80,6 +80,14 @@ async function readProjects(locale: Locale): Promise<ProjectCard[]> {
   return page.items ?? [];
 }
 
+/** One published project, for its shareable post page (/en/work/<slug>). A 404 throws, so it is never cached. */
+async function readProject(locale: Locale, slug: string): Promise<ProjectCard> {
+  "use cache";
+  cacheTag("projects");
+  cacheLife("hours");
+  return ok(api.GET("/api/v1/projects/{slug}", { params: { path: { slug }, query: { locale } } }));
+}
+
 async function readTestimonials(): Promise<Testimonial[]> {
   "use cache";
   cacheTag("testimonials");
@@ -93,6 +101,7 @@ export const getTools = () => orFallback(readTools(), [] as Tool[]);
 export const getTimeline = (locale: Locale) => orFallback(readTimeline(locale), [] as TimelineEntry[]);
 export const getCategories = (locale: Locale) => orFallback(readCategories(locale), [] as Category[]);
 export const getProjects = (locale: Locale) => orFallback(readProjects(locale), [] as ProjectCard[]);
+export const getProject = (locale: Locale, slug: string) => orFallback<ProjectCard | null>(readProject(locale, slug), null);
 /** Approved reviews for the review wall. */
 export const getTestimonials = () => orFallback(readTestimonials(), [] as Testimonial[]);
 

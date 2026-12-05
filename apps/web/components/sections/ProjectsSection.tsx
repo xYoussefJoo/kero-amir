@@ -7,12 +7,12 @@ import { SectionHeader } from "@/components/puzzle/SectionHeader";
 import { ProjectCover } from "@/components/projects/ProjectCover";
 import { ProjectsGrid } from "@/components/projects/ProjectsGrid";
 import { Logo } from "@/components/ui/Logo";
-import { postSlides } from "@/lib/gallery";
+import { postPath, postSlides } from "@/lib/gallery";
 
 /** Country code → flag emoji (regional indicator letters). */
 const flag = (code: string) => String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 
-export async function ProjectsSection({ locale }: { locale: Locale }) {
+export async function ProjectsSection({ locale, openSlug }: { locale: Locale; openSlug?: string }) {
   const [projects, categories, t] = await Promise.all([
     getProjects(locale),
     getCategories(locale),
@@ -33,12 +33,13 @@ export async function ProjectsSection({ locale }: { locale: Locale }) {
     );
     return {
       id: project.id,
+      slug: project.slug,
       featured: project.isFeatured,
       categories: project.categories.map((c) => c.slug),
       card: (
         <MagneticTilt className="h-full">
           <article className="project-card pz-card group">
-            <button type="button" data-open-project={project.id} className="project-card__open"
+            <button type="button" data-open-project={project.slug} className="project-card__open"
               aria-label={t("open", { title: project.title })} aria-haspopup="dialog" />
             <div className="project-card__cover">
               <ProjectCover title={project.title} image={project.coverImageUrl} accent={project.accentColor} priority={i === 0} />
@@ -66,6 +67,7 @@ export async function ProjectsSection({ locale }: { locale: Locale }) {
       ),
       post: {
         title: project.title,
+        path: postPath(locale, project.slug),
         // `?? []`: the live API may not send the gallery yet while the site deploys first.
         slides: postSlides(project.coverImageUrl, project.galleryImageUrls ?? []),
         fallback: <ProjectCover title={project.title} accent={project.accentColor} />,
@@ -103,7 +105,11 @@ export async function ProjectsSection({ locale }: { locale: Locale }) {
         filters={categories.filter((c) => used.has(c.slug)).map((c) => ({ slug: c.slug, name: c.name }))}
         allLabel={t("all")}
         emptyLabel={t("empty")}
-        postLabels={{ close: t("close"), previous: t("previous"), next: t("next"), slide: t.raw("slide") }}
+        postLabels={{
+          close: t("close"), previous: t("previous"), next: t("next"), slide: t.raw("slide"), share: t("share"), copied: t("copied"),
+        }}
+        locale={locale}
+        initialSlug={openSlug}
       />
     </PuzzleAssemble>
   );

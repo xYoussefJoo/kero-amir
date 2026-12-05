@@ -6,6 +6,8 @@ import { step, swipeDirection } from "@/lib/gallery";
 
 export type PostData = {
   title: string;
+  /** The post's own address (/en/work/<slug>), for the Share button. */
+  path: string;
   /** Cover first, then the gallery (see postSlides). Empty: `fallback` (the branded cover) shows instead. */
   slides: string[];
   fallback: ReactNode;
@@ -13,16 +15,23 @@ export type PostData = {
   info: ReactNode;
 };
 
-export type PostLabels = { close: string; previous: string; next: string; slide: string };
+export type PostLabels = { close: string; previous: string; next: string; slide: string; share: string; copied: string };
 
 /**
  * A project opened like an Instagram post: the images on the left (arrows, dots, swipe, arrow keys), the project on
  * the right; full screen on phones. A native modal <dialog>: focus stays inside, Escape closes, the page goes inert.
+ * `open` drives it (the parent also closes it on Back); it zooms in and out in CSS, like Instagram (.project-post).
  */
-export function ProjectPost({ post, labels, onClose }: { post: PostData; labels: PostLabels; onClose: () => void }) {
+export function ProjectPost({ post, labels, open, onClose }: {
+  post: PostData;
+  labels: PostLabels;
+  open: boolean;
+  onClose: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const [index, setIndex] = useState(0);
+  const [copied, setCopied] = useState(false);
   const count = post.slides.length;
   const go = (by: 1 | -1) => setIndex((i) => step(i, count, by));
   const slideLabel = (n: number) => labels.slide.replace("{n}", String(n)).replace("{total}", String(count));
@@ -31,8 +40,23 @@ export function ProjectPost({ post, labels, onClose }: { post: PostData; labels:
   // mounts twice). Unmounting removes the dialog from the page, which ends the modal anyway.
   useEffect(() => {
     const el = dialog.current;
-    if (el && !el.open) el.showModal();
-  }, []);
+    if (!el) return;
+    if (open && !el.open) el.showModal();
+    if (!open && el.open) el.close();
+  }, [open]);
+
+  // Phones: the system share sheet. Desktop: copy the link (the desktop share dialogs are clumsy).
+  const share = async () => {
+    const url = new URL(post.path, window.location.origin).href;
+    try {
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ title: post.title, url });
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // share sheet dismissed, or clipboard blocked: nothing to do
+    }
+  };
 
   return (
     <dialog
@@ -97,7 +121,17 @@ export function ProjectPost({ post, labels, onClose }: { post: PostData; labels:
           )}
         </div>
 
-        <div className="project-post__info">{post.info}</div>
+        <div className="project-post__info">
+          {post.info}
+          <div className="project-post__actions">
+            <button type="button" className="project-post__share" onClick={share}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                <path d="M22 3 9.2 10.1M22 3l-7 18-3.8-8.9L2 8.6z" />
+              </svg>
+              <span aria-live="polite">{copied ? labels.copied : labels.share}</span>
+            </button>
+          </div>
+        </div>
 
         <button type="button" className="project-post__close" aria-label={labels.close} onClick={() => dialog.current?.close()}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

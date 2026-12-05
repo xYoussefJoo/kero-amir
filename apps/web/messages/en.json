@@ -65,7 +65,9 @@
     "close": "Close",
     "previous": "Previous image",
     "next": "Next image",
-    "slide": "Image {n} of {total}"
+    "slide": "Image {n} of {total}",
+    "share": "Share",
+    "copied": "Link copied"
   },
   "Contact": {
     "label": "07 // CONTACT",

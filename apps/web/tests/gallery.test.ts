@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { move, postSlides, step, swipeDirection } from "@/lib/gallery";
+import { move, postPath, postSlides, slugFromPath, step, swipeDirection } from "@/lib/gallery";
 
 describe("post slides", () => {
   it("starts with the cover, then the gallery in order", () => {
@@ -65,5 +65,22 @@ describe("move (dashboard reorder)", () => {
     const list = ["a", "b"];
     expect(move(list, 0, 1)).not.toBe(list);
     expect(list).toEqual(["a", "b"]);
+  });
+});
+
+describe("post links", () => {
+  it("a post lives under /<locale>/work/<slug>", () => {
+    expect(postPath("en", "moonlight-tea")).toBe("/en/work/moonlight-tea");
+  });
+
+  it("reads the open post back from the address", () => {
+    expect(slugFromPath("/de/work/moonlight-tea")).toBe("moonlight-tea");
+    expect(slugFromPath("/de/work/moonlight-tea/")).toBe("moonlight-tea");
+  });
+
+  it("no post on the home page or other pages", () => {
+    expect(slugFromPath("/en")).toBeNull();
+    expect(slugFromPath("/en/work")).toBeNull();
+    expect(slugFromPath("/admin/projects")).toBeNull();
   });
 });
