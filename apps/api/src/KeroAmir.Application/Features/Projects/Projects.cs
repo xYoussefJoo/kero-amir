@@ -15,20 +15,22 @@ public sealed record ProjectTranslationInput(string Locale, string Title, string
 
 public sealed record ProjectInput(
     string Slug, int Year, IReadOnlyList<string> Countries, string? CoverImageUrl, string? AccentColor, bool IsFeatured,
-    IReadOnlyList<Guid> CategoryIds, IReadOnlyList<Guid> ToolIds, IReadOnlyList<ProjectTranslationInput> Translations);
+    IReadOnlyList<Guid> CategoryIds, IReadOnlyList<Guid> ToolIds, IReadOnlyList<ProjectTranslationInput> Translations,
+    IReadOnlyList<string>? GalleryImageUrls = null);
 
 public sealed record TagDto(string Slug, string Name);
 
 /// <summary>Everything a project card shows, in one row (no N+1): texts in the requested language.</summary>
 public sealed record ProjectCardDto(
     Guid Id, string Slug, string Title, string Summary, string? Highlight, int Year, IReadOnlyList<string> Countries,
-    string? CoverImageUrl, string? AccentColor, bool IsFeatured, IReadOnlyList<TagDto> Categories, IReadOnlyList<TagDto> Tools);
+    string? CoverImageUrl, string? AccentColor, bool IsFeatured, IReadOnlyList<TagDto> Categories, IReadOnlyList<TagDto> Tools,
+    IReadOnlyList<string> GalleryImageUrls);
 
 public sealed record ProjectAdminDto(
     Guid Id, string Slug, int Year, IReadOnlyList<string> Countries, string? CoverImageUrl, string? AccentColor,
     bool IsFeatured, PublishStatus Status, DateTimeOffset? PublishedAt, int SortOrder,
     IReadOnlyList<Guid> CategoryIds, IReadOnlyList<Guid> ToolIds, IReadOnlyList<ProjectTranslationInput> Translations,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt, IReadOnlyList<string> GalleryImageUrls);
 
 public sealed record ListProjects(string Locale, string? Category, string? Tool, PageRequest Page);
 public sealed record GetProject(string Slug, string Locale);
@@ -51,8 +53,11 @@ internal sealed class ProjectInputValidator : AbstractValidator<ProjectInput>
         RuleFor(x => x.Countries).NotNull().Must(c => c.Count <= 10).WithMessage("At most 10 countries.");
         RuleForEach(x => x.Countries).Matches("^[A-Z]{2}$").WithMessage("Use two-letter country codes like US or DE.");
         RuleFor(x => x.CoverImageUrl).MaximumLength(500)
-            .Must(u => u is null || Uri.TryCreate(u, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps || u!.StartsWith('/'))
+            .Must(u => u is null || IsImageUrl(u))
             .WithMessage("Use an https:// URL or a site path.");
+        RuleFor(x => x.GalleryImageUrls).Must(g => g is null || g.Count <= 20).WithMessage("At most 20 gallery images.");
+        RuleForEach(x => x.GalleryImageUrls).NotEmpty().MaximumLength(500)
+            .Must(IsImageUrl).WithMessage("Use an https:// URL or a site path.");
         RuleFor(x => x.AccentColor).Matches("^#[0-9A-Fa-f]{6}$").When(x => x.AccentColor is not null);
         RuleFor(x => x.CategoryIds).NotNull().Must(ids => ids.Count <= 10 && ids.Distinct().Count() == ids.Count);
         RuleFor(x => x.ToolIds).NotNull().Must(ids => ids.Count <= 20 && ids.Distinct().Count() == ids.Count);
@@ -64,6 +69,11 @@ internal sealed class ProjectInputValidator : AbstractValidator<ProjectInput>
             t.RuleFor(x => x.Highlight).MaximumLength(80);
         });
     }
+
+    /// <summary>An https URL or a path on this site ("//host" is another site, so it doesn't count).</summary>
+    private static bool IsImageUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+        || url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal);
 }
 
 // ---- Handlers
@@ -191,6 +201,7 @@ internal sealed class ProjectHandlers(IAppDbContext db, TimeProvider clock) :
         project.Year = input.Year;
         project.Countries = string.Join(',', input.Countries.Distinct());
         project.CoverImageUrl = input.CoverImageUrl;
+        project.GalleryImageUrls = [.. input.GalleryImageUrls ?? []];
         project.AccentColor = input.AccentColor?.ToUpperInvariant();
         project.IsFeatured = input.IsFeatured;
 
@@ -213,19 +224,20 @@ internal sealed class ProjectHandlers(IAppDbContext db, TimeProvider clock) :
             p.Status, p.PublishedAt, p.SortOrder,
             p.Categories.Select(c => c.Id).ToList(), p.Tools.Select(t => t.Id).ToList(),
             p.Translations.Select(t => new ProjectTranslationInput(t.Locale, t.Title, t.Summary, t.Highlight)).ToList(),
-            p.UpdatedAt));
+            p.UpdatedAt, p.GalleryImageUrls));
 
     private static Error SlugConflict(string slug) =>
         Error.Conflict("Project.SlugTaken", $"Another project already uses the slug '{slug}'.");
 
     private sealed record CardRow(
         Guid Id, string Slug, string? Title, string? Summary, string? Highlight, int Year, string Countries,
-        string? CoverImageUrl, string? AccentColor, bool IsFeatured, List<TagDto> Categories, List<TagDto> Tools);
+        string? CoverImageUrl, string? AccentColor, bool IsFeatured, List<TagDto> Categories, List<TagDto> Tools,
+        List<string> GalleryImageUrls);
 
     private sealed record AdminRow(
         Guid Id, string Slug, int Year, string Countries, string? CoverImageUrl, string? AccentColor, bool IsFeatured,
         PublishStatus Status, DateTimeOffset? PublishedAt, int SortOrder, List<Guid> CategoryIds, List<Guid> ToolIds,
-        List<ProjectTranslationInput> Translations, DateTimeOffset UpdatedAt);
+        List<ProjectTranslationInput> Translations, DateTimeOffset UpdatedAt, List<string> GalleryImageUrls);
 
     /// <summary>One query per page: card fields, localized texts (English fallback) and tags, projected in SQL.</summary>
     private static IQueryable<CardRow> Cards(IQueryable<Project> query, string locale) =>
@@ -242,15 +254,16 @@ internal sealed class ProjectHandlers(IAppDbContext db, TimeProvider clock) :
             p.Categories.OrderBy(c => c.SortOrder).Select(c => new TagDto(c.Slug,
                 c.Translations.Where(t => t.Locale == locale).Select(t => t.Name).FirstOrDefault()
                 ?? c.Translations.Where(t => t.Locale == Locales.Default).Select(t => t.Name).FirstOrDefault() ?? c.Slug)).ToList(),
-            p.Tools.OrderBy(t => t.SortOrder).Select(t => new TagDto(t.Slug, t.Name)).ToList()));
+            p.Tools.OrderBy(t => t.SortOrder).Select(t => new TagDto(t.Slug, t.Name)).ToList(),
+            p.GalleryImageUrls));
 
     private static string[] SplitCountries(string countries) =>
         countries.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static ProjectCardDto ToCard(CardRow r) => new(r.Id, r.Slug, r.Title ?? r.Slug, r.Summary ?? "", r.Highlight,
-        r.Year, SplitCountries(r.Countries), r.CoverImageUrl, r.AccentColor, r.IsFeatured, r.Categories, r.Tools);
+        r.Year, SplitCountries(r.Countries), r.CoverImageUrl, r.AccentColor, r.IsFeatured, r.Categories, r.Tools, r.GalleryImageUrls);
 
     private static ProjectAdminDto ToAdmin(AdminRow r) => new(r.Id, r.Slug, r.Year, SplitCountries(r.Countries),
         r.CoverImageUrl, r.AccentColor, r.IsFeatured, r.Status, r.PublishedAt, r.SortOrder, r.CategoryIds, r.ToolIds,
-        r.Translations, r.UpdatedAt);
+        r.Translations, r.UpdatedAt, r.GalleryImageUrls);
 }

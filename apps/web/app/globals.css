@@ -526,6 +526,107 @@ body { background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%
   .project-card__img, .project-cover { transition: none; }
 }
 
+/* The whole card opens the post: a transparent button stretched over it (keyboard: Tab + Enter). */
+.project-card__open { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border-radius: inherit; cursor: pointer; }
+.project-card__open:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+
+/* ---- Project post: opened like an Instagram post. Images left, project right; full screen on phones. */
+html:has(.project-post[open]) { overflow: hidden; }
+.project-post {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: var(--surface);
+  color: var(--text);
+}
+.project-post::backdrop { background: color-mix(in srgb, #0e1120 72%, transparent); backdrop-filter: blur(4px); }
+.project-post[open] { animation: dialog-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.project-post__frame { position: relative; display: flex; height: 100%; flex-direction: column; overflow-y: auto; }
+.project-post__media {
+  position: relative;
+  flex: none;
+  aspect-ratio: 4 / 5;
+  max-height: 70dvh;
+  overflow: hidden;
+  background: #0e1120; /* letterbox: any image shape fits without cropping */
+  touch-action: pan-y; /* horizontal swipes are ours, vertical ones still scroll */
+}
+.project-post__media .project-cover { border-radius: 0; }
+.project-post__track { display: flex; height: 100%; margin: 0; padding: 0; list-style: none; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.project-post__slide { position: relative; flex: 0 0 100%; height: 100%; }
+.project-post__arrow, .project-post__close {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, #f4f0e7 88%, transparent);
+  color: #0e1120;
+  box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.5);
+  transition: scale 0.2s, background 0.2s;
+}
+.project-post__arrow:hover, .project-post__close:hover { background: #f4f0e7; scale: 1.08; }
+.project-post__arrow { inset-block-start: calc(50% - 1.125rem); }
+.project-post__arrow[aria-disabled="true"] { opacity: 0; pointer-events: none; }
+.project-post__arrow--prev { inset-inline-start: 0.75rem; }
+.project-post__arrow--prev svg { rotate: 180deg; }
+.project-post__arrow--next { inset-inline-end: 0.75rem; }
+.project-post__close { position: fixed; inset-block-start: 0.75rem; inset-inline-end: 0.75rem; } /* phones: stays put while the post scrolls */
+.project-post__dots { position: absolute; inset-inline: 0; inset-block-end: 0.85rem; z-index: 2; display: flex; justify-content: center; gap: 0.35rem; }
+.project-post__dots span { width: 0.4rem; height: 0.4rem; border-radius: 9999px; background: rgb(255 255 255 / 0.45); transition: background 0.2s, scale 0.2s; }
+.project-post__dots span.is-active { background: #fff; scale: 1.25; }
+.project-post__info { display: flex; flex-direction: column; }
+.project-post__author {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.9rem 1.25rem;
+  border-block-end: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+}
+.project-post__avatar {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border-radius: 9999px;
+  background: var(--bg);
+  box-shadow: 0 0 0 2px var(--accent); /* Instagram's story ring, in brand orange */
+}
+.project-post__avatar img { width: auto; height: 1.4rem; }
+.project-post__highlight {
+  align-self: flex-start;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  padding: 0.3rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+@media (min-width: 768px) {
+  .project-post {
+    width: min(70rem, calc(100vw - 4rem));
+    height: min(44rem, calc(100dvh - 4rem));
+    margin: auto;
+    border-radius: 1.25rem;
+    overflow: hidden;
+  }
+  .project-post__frame { flex-direction: row; overflow: hidden; }
+  .project-post__media { flex: 1 1 auto; aspect-ratio: auto; height: 100%; max-height: none; }
+  .project-post__info { flex: 0 0 22rem; overflow-y: auto; border-inline-start: 1px solid color-mix(in srgb, var(--muted) 22%, transparent); }
+  /* Desktop: the close button sits on the media, not over the author line. */
+  .project-post__close { position: absolute; inset-inline-end: calc(22rem + 0.75rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-post[open] { animation: none; }
+  .project-post__track { transition: none; }
+}
+
 /* ---- Reviews: "the review puzzle" banner. Interlocking pieces in the brand colours slide by in one strip.
    Only the strip's transform animates (compositor only); paused on hover/focus and while the section is off-screen. */
 .review-banner { overflow: hidden; padding-block: 0.25rem; }
@@ -897,6 +998,15 @@ a.admin-nav__link:hover { color: var(--text); background: color-mix(in srgb, var
   border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); }
 .admin-upload__preview { width: 9rem; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 0.6rem; }
 .admin-upload__empty { flex: 1; min-width: 12rem; font-weight: 400; color: var(--muted); }
+.admin-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.admin-gallery__item { position: relative; overflow: hidden; border-radius: 0.6rem; background: color-mix(in srgb, var(--muted) 12%, transparent); }
+.admin-gallery__item img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.admin-gallery__index { position: absolute; inset-block-start: 0.35rem; inset-inline-start: 0.35rem; border-radius: 9999px;
+  background: rgb(14 17 32 / 0.75); color: #f4f0e7; padding: 0.05rem 0.45rem; font-size: 0.7rem; }
+.admin-gallery__actions { display: flex; justify-content: space-between; padding: 0.3rem; }
+.admin-gallery__actions button { width: 1.9rem; height: 1.9rem; border-radius: 9999px; font-size: 1rem; line-height: 1; }
+.admin-gallery__actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+.admin-gallery__actions button:disabled { opacity: 0.3; cursor: default; }
 
 /* Phones: one compact bar (brand + theme + sign out), the menu scrolls sideways under it, View site is an icon. */
 @media (max-width: 1023px) {

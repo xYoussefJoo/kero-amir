@@ -60,7 +60,12 @@
     "title": "Every piece, in context",
     "intro": "Brand identities, packaging, campaigns and print. Filter by discipline.",
     "all": "All work",
-    "empty": "No projects in this category yet."
+    "empty": "No projects in this category yet.",
+    "open": "Open {title}",
+    "close": "Close",
+    "previous": "Previous image",
+    "next": "Next image",
+    "slide": "Image {n} of {total}"
   },
   "Contact": {
     "label": "07 // CONTACT",

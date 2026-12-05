@@ -11,6 +11,7 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.Property(p => p.Slug).HasMaxLength(80);
         builder.Property(p => p.Countries).HasMaxLength(40);
         builder.Property(p => p.CoverImageUrl).HasMaxLength(500);
+        builder.Property(p => p.GalleryImageUrls); // JSON array column: the order is the display order
         builder.Property(p => p.AccentColor).HasMaxLength(9);
         builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
 

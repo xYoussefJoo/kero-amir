@@ -60,7 +60,12 @@
     "title": "Jedes Teil im Kontext",
     "intro": "Markenidentitäten, Verpackung, Kampagnen und Print. Nach Disziplin filtern.",
     "all": "Alle Arbeiten",
-    "empty": "Noch keine Projekte in dieser Kategorie."
+    "empty": "Noch keine Projekte in dieser Kategorie.",
+    "open": "{title} öffnen",
+    "close": "Schließen",
+    "previous": "Vorheriges Bild",
+    "next": "Nächstes Bild",
+    "slide": "Bild {n} von {total}"
   },
   "Contact": {
     "label": "07 // KONTAKT",

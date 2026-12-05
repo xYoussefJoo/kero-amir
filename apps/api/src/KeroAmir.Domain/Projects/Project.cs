@@ -21,6 +21,9 @@ public class Project : BaseEntity, ITranslatable<ProjectTranslation>, ISortable
     /// <summary>Cover image URL (media library in Phase 3). Null: the site renders a branded cover.</summary>
     public string? CoverImageUrl { get; set; }
 
+    /// <summary>Extra images shown after the cover in the project post, in display order.</summary>
+    public List<string> GalleryImageUrls { get; set; } = [];
+
     /// <summary>Accent for the card and branded cover, e.g. "#FF6535".</summary>
     public string? AccentColor { get; set; }
 

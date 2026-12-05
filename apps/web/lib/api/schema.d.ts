@@ -3111,6 +3111,7 @@ export interface components {
             translations: components["schemas"]["ProjectTranslationInput"][];
             /** Format: date-time */
             updatedAt: string;
+            galleryImageUrls: string[];
         };
         ProjectCardDto: {
             /** Format: uuid */
@@ -3127,6 +3128,7 @@ export interface components {
             isFeatured: boolean;
             categories: components["schemas"]["TagDto"][];
             tools: components["schemas"]["TagDto"][];
+            galleryImageUrls: string[];
         };
         ProjectCounts: {
             /** Format: int32 */
@@ -3145,6 +3147,7 @@ export interface components {
             categoryIds: string[];
             toolIds: string[];
             translations: components["schemas"]["ProjectTranslationInput"][];
+            galleryImageUrls?: null | string[];
         };
         ProjectStatusBody: {
             status: components["schemas"]["PublishStatus"];

@@ -24,6 +24,17 @@ async function prepare(file: File): Promise<Blob> {
   throw new Error("This image is too large even after shrinking it.");
 }
 
+/** Shrinks and uploads one image; resolves to its site path (/media/…). Throws a message fit to show. */
+export async function uploadImage(file: File): Promise<string> {
+  const blob = await prepare(file);
+  const form = new FormData();
+  form.append("file", blob, file.name.replace(/\.[^.]+$/, "") + ".webp");
+  const response = await fetch("/api/bff/admin/media", { method: "POST", body: form });
+  const body = (await response.json().catch(() => ({}))) as { url?: string; errors?: Record<string, string[]>; detail?: string };
+  if (!response.ok || !body.url) throw new Error(body.errors ? Object.values(body.errors).flat()[0] : body.detail ?? "The upload failed. Try again.");
+  return body.url;
+}
+
 /** Pick an image → it is resized, uploaded, and its site path (/media/…) handed to the form. */
 export function ImageUpload({ value, onChange, label }: { value: string; onChange: (url: string) => void; label: string }) {
   const input = useRef<HTMLInputElement>(null);
@@ -34,13 +45,7 @@ export function ImageUpload({ value, onChange, label }: { value: string; onChang
     setError(null);
     setBusy(true);
     try {
-      const blob = await prepare(file);
-      const form = new FormData();
-      form.append("file", blob, file.name.replace(/\.[^.]+$/, "") + ".webp");
-      const response = await fetch("/api/bff/admin/media", { method: "POST", body: form });
-      const body = (await response.json().catch(() => ({}))) as { url?: string; errors?: Record<string, string[]>; detail?: string };
-      if (!response.ok || !body.url) throw new Error(body.errors ? Object.values(body.errors).flat()[0] : body.detail ?? "The upload failed. Try again.");
-      onChange(body.url);
+      onChange(await uploadImage(file));
     } catch (e) {
       setError(e instanceof Error ? e.message : "The upload failed. Try again.");
     } finally {

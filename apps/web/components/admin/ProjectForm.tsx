@@ -7,6 +7,7 @@ import { useForm, useWatch } from "react-hook-form";
 import type { components } from "@/lib/api/schema";
 import { z } from "@/lib/zod";
 import { AdminField, FormMessages } from "./AdminField";
+import { GalleryUpload, MAX_GALLERY } from "./GalleryUpload";
 import { ImageUpload } from "./ImageUpload";
 import { saveAdmin } from "./saveAdmin";
 
@@ -25,6 +26,7 @@ const schema = z.object({
   countries: z.string().trim().regex(/^([A-Za-z]{2}(\s*,\s*[A-Za-z]{2}){0,9})?$/, "Two-letter codes separated by commas, e.g. US, DE."),
   // Uploaded images only (/media/…): next/image serves them from our own origin.
   coverImageUrl: z.string().trim().max(500).refine((u) => u === "" || u.startsWith("/"), "Upload the cover image."),
+  galleryImageUrls: z.array(z.string()).max(MAX_GALLERY, `At most ${MAX_GALLERY} gallery images.`),
   accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   isFeatured: z.boolean(),
   categoryIds: z.array(z.string()).max(10),
@@ -42,6 +44,7 @@ function initialValues(project?: Project): Values {
     year: String(project?.year ?? new Date().getFullYear()),
     countries: project?.countries.join(", ") ?? "",
     coverImageUrl: project?.coverImageUrl ?? "",
+    galleryImageUrls: project?.galleryImageUrls ?? [],
     accentColor: project?.accentColor ?? "#2546EB",
     isFeatured: project?.isFeatured ?? false,
     categoryIds: project?.categoryIds ?? [],
@@ -58,7 +61,9 @@ export function ProjectForm({ project, categories, tools }: { project?: Project;
   const [slugTouched, setSlugTouched] = useState(!!project);
   const form = useForm<Values, unknown, z.output<typeof schema>>({ resolver: zodResolver(schema), defaultValues: initialValues(project) });
   const { register, handleSubmit, setValue, control, formState: { errors, isSubmitting } } = form;
-  const [categoryIds, toolIds, accentColor, coverImageUrl] = useWatch({ control, name: ["categoryIds", "toolIds", "accentColor", "coverImageUrl"] });
+  const [categoryIds, toolIds, accentColor, coverImageUrl, galleryImageUrls] = useWatch({
+    control, name: ["categoryIds", "toolIds", "accentColor", "coverImageUrl", "galleryImageUrls"],
+  });
 
   const toggle = (name: "categoryIds" | "toolIds", id: string) => {
     const current = name === "categoryIds" ? categoryIds : toolIds;
@@ -72,7 +77,7 @@ export function ProjectForm({ project, categories, tools }: { project?: Project;
     const body = {
       slug: v.slug, year: v.year,
       countries: v.countries ? v.countries.split(",").map((c) => c.trim().toUpperCase()) : [],
-      coverImageUrl: v.coverImageUrl || null, accentColor: v.accentColor.toUpperCase(), isFeatured: v.isFeatured,
+      coverImageUrl: v.coverImageUrl || null, galleryImageUrls: v.galleryImageUrls, accentColor: v.accentColor.toUpperCase(), isFeatured: v.isFeatured,
       categoryIds: v.categoryIds, toolIds: v.toolIds, translations,
     };
     const result = project ? await saveAdmin<Project>(`projects/${project.id}`, "PUT", body) : await saveAdmin<Project>("projects", "POST", body);
@@ -126,6 +131,7 @@ export function ProjectForm({ project, categories, tools }: { project?: Project;
             </span>
           </AdminField>
           <ImageUpload label="Cover image" value={coverImageUrl} onChange={(url) => setValue("coverImageUrl", url, { shouldDirty: true })} />
+          <GalleryUpload value={galleryImageUrls} onChange={(urls) => setValue("galleryImageUrls", urls, { shouldDirty: true })} />
           <label className="flex items-center gap-3 text-sm font-medium sm:col-span-2">
             <input type="checkbox" className="h-5 w-5 accent-[var(--primary)]" {...register("isFeatured")} />
             Featured: shown big at the start of the grid

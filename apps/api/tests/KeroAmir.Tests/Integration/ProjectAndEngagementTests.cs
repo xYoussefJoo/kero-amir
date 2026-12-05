@@ -66,6 +66,50 @@ public class ProjectAndEngagementTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Gallery_images_show_on_the_public_project_in_order()
+    {
+        var admin = await api.CreateOwnerClientAsync(Ct);
+        string[] gallery = ["/media/inside.webp", "https://cdn.example.com/box.jpg", "/media/detail.webp"];
+        var input = new ProjectInput(Unique("proj"), 2025, [], "/media/cover.webp", null, false, [], [],
+            [new("en", "Gallery tea", "A project with several images.", null)], gallery);
+        var project = await Read<ProjectAdminDto>(await admin.PostAsJsonAsync("/api/v1/admin/projects", input, Json, Ct), HttpStatusCode.Created);
+        Assert.Equal(gallery, project.GalleryImageUrls);
+        await admin.PutAsJsonAsync($"/api/v1/admin/projects/{project.Id}/status", new ProjectStatusBody(PublishStatus.Published), Json, Ct);
+
+        var card = await Read<ProjectCardDto>(await api.CreateClient().GetAsync($"/api/v1/projects/{project.Slug}", Ct), HttpStatusCode.OK);
+        Assert.Equal(gallery, card.GalleryImageUrls);
+
+        // Reordering in the dashboard is a plain update with the new order.
+        string[] reordered = [gallery[2], gallery[0]];
+        var updated = await Read<ProjectAdminDto>(await admin.PutAsJsonAsync($"/api/v1/admin/projects/{project.Id}",
+            input with { GalleryImageUrls = reordered }, Json, Ct), HttpStatusCode.OK);
+        Assert.Equal(reordered, updated.GalleryImageUrls);
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("http://insecure.example.com/a.jpg")]
+    [InlineData("")]
+    public async Task Gallery_rejects_unsafe_image_links(string url)
+    {
+        var admin = await api.CreateOwnerClientAsync(Ct);
+        var input = new ProjectInput(Unique("proj"), 2025, [], null, null, false, [], [],
+            [new("en", "Bad gallery", "Has an unsafe gallery link.", null)], ["/media/ok.webp", url]);
+        var response = await admin.PostAsJsonAsync("/api/v1/admin/projects", input, Json, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Gallery_is_capped_at_20_images()
+    {
+        var admin = await api.CreateOwnerClientAsync(Ct);
+        var input = new ProjectInput(Unique("proj"), 2025, [], null, null, false, [], [],
+            [new("en", "Huge gallery", "Has too many images.", null)], [.. Enumerable.Range(0, 21).Select(i => $"/media/{i}.webp")]);
+        var response = await admin.PostAsJsonAsync("/api/v1/admin/projects", input, Json, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Project_with_unknown_category_is_rejected()
     {
         var admin = await api.CreateOwnerClientAsync(Ct);

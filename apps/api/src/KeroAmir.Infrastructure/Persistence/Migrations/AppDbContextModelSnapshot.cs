@@ -340,6 +340,10 @@ namespace KeroAmir.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.PrimitiveCollection<string>("GalleryImageUrls")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("bit");
 
