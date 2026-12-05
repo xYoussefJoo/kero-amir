@@ -70,7 +70,7 @@ function StudioEnvironment() {
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env;
     // Enough for glossy highlights, low enough that brand colors stay true (no tone mapping, see flat).
-    scene.environmentIntensity = 0.45;
+    scene.environmentIntensity = 0.4;
     return () => {
       scene.environment = null;
       env.dispose();
@@ -108,12 +108,15 @@ function Logo({ anchor, theme, onSlow }: Props) {
   const { camera, size, pointer, invalidate } = useThree();
 
   // One material per piece so each can flash on its own when it snaps in.
+  // Lights + gloss are tuned so a front face renders within a few RGB steps of the flat 2D logo, which is on screen
+  // first: more gloss or light washes the colors out (cream goes white, ink goes grey) and the swap shows on reload.
   const materials = useMemo(
     () => LOGO_PIECES.map((piece) => new THREE.MeshPhysicalMaterial({
       color: piece.color === "orange" ? COLORS.orange : piece.color === "cream" ? COLORS.creamLight : COLORS.blue,
       roughness: piece.color === "cream" ? 0.38 : 0.3,
-      metalness: 0.05,
-      clearcoat: 0.8,
+      metalness: 0,
+      specularIntensity: 0.1,
+      clearcoat: 0.2,
       clearcoatRoughness: 0.18,
       emissive: new THREE.Color(COLORS.orange),
       emissiveIntensity: 0,
@@ -388,7 +391,7 @@ export default function PuzzleLogo3D({ anchor, onReady, onSlow }: {
       >
         <StudioEnvironment />
         <ambientLight intensity={0.2} />
-        <directionalLight position={[-4, 6, 8]} intensity={1.6} />
+        <directionalLight position={[-4, 6, 8]} intensity={1.0} />
         {/* Orange rim light from behind. */}
         <pointLight position={[2, 1, -4]} intensity={40} distance={14} color={COLORS.orange} />
         <Logo anchor={anchor} theme={theme} onSlow={onSlow} />
